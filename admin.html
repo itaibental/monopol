@@ -371,6 +371,7 @@ body {
 <!-- Firebase -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="student-name-crypto.js"></script>
 <script src="firebase-config.js"></script>
 <script src="data.js"></script>
 
@@ -589,8 +590,9 @@ async function loadLeaderboard() {
   try {
     const snap = await db.ref('groups').orderByChild('score').limitToLast(100).once('value');
     const groups = [];
-    snap.forEach(child => { groups.push({ key: child.key, ...child.val() }); });
+    snap.forEach(child => { groups.push({ key: child.key, rawKey: child.key, ...child.val() }); });
     groups.reverse();
+    for (let i = 0; i < groups.length; i++) groups[i] = await decryptGroup(groups[i]);
 
     const body = document.getElementById('lbBody');
     if (!groups.length) {
@@ -616,7 +618,7 @@ async function loadLeaderboard() {
         posHtml = `${g.pos ?? 0}`;
       }
 
-      const eName = encodeURIComponent(g.key);
+      const eName = encodeURIComponent(g.rawKey);
       return `
         <tr>
           <td><div class="lb-rank-cell ${rankClass}">${i + 1}</div></td>
@@ -639,7 +641,7 @@ async function loadLeaderboard() {
 
 async function deleteGroup(encodedName) {
   const name = decodeURIComponent(encodedName);
-  if (!confirm(`למחוק את הקבוצה "${name}"? פעולה זו בלתי הפיכה!`)) return;
+  if (!confirm(`למחוק את הקבוצה "${NameCrypto.show(name)}"? פעולה זו בלתי הפיכה!`)) return;
   try {
     await db.ref('groups/' + name).remove();
     loadLeaderboard();
